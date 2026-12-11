@@ -90,6 +90,23 @@ def webhook():
     handle_update(update)
     return jsonify({"ok": True})
 
+@app.post("/setup-webhook")
+def setup_webhook():
+    setup_secret = os.getenv("SETUP_SECRET", "").strip()
+    if not setup_secret or request.headers.get("X-Setup-Secret", "") != setup_secret:
+        return jsonify({"ok": False}), 403
+    host = os.getenv("VERCEL_URL", "").strip() or request.host
+    if not host.startswith(("http://", "https://")):
+        host = f"https://{host}"
+    payload = {"url": f"{host.rstrip('/')}/webhook"}
+    if WEBHOOK_SECRET:
+        payload["secret_token"] = WEBHOOK_SECRET
+    result = telegram("setWebhook", payload)
+    if result and result.get("ok"):
+        return jsonify({"ok": True, "webhook_configured": True})
+    return jsonify({"ok": False, "webhook_configured": False}), 502
+
+
 def configure_webhook():
     external_url = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
     if BOT_TOKEN and external_url:
